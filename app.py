@@ -637,11 +637,18 @@ if __name__ == "__main__":
 
 
 
-import streamlit as st
+import os
 from groq import Groq
 
 # ------------------- CONFIG -------------------
-client = Groq(api_key="sk-xxxxx1")
+groq_api_key = os.environ.get("GROQ_API_KEY")
+if not groq_api_key:
+    try:
+        groq_api_key = st.secrets.get("GROQ_API_KEY")
+    except Exception:
+        groq_api_key = None
+
+client = Groq(api_key=groq_api_key) if groq_api_key else None
 
 # ------------------- SESSION -------------------
 if "messages" not in st.session_state:
@@ -682,25 +689,29 @@ if st.session_state.show_chat:
 
         # ⚡ SHOW BOT MESSAGE IMMEDIATELY
         with st.chat_message("assistant"):
-            response_box = st.empty()
-            response_box.markdown("⚡ ...")
+            if client is None:
+                bot_reply = "AI Assistant is not configured. Please add `GROQ_API_KEY` to your Streamlit Secrets."
+                st.warning(bot_reply)
+            else:
+                response_box = st.empty()
+                response_box.markdown("⚡ ...")
 
-            # 🔥 FASTEST MODEL + SHORT CONTEXT
-            response = client.chat.completions.create(
-                model="llama-3.1-8b-instant",
-                messages=st.session_state.messages[-4:],  # even shorter
-                max_tokens=80  # limit response length = faster
-            )
+                # 🔥 FASTEST MODEL + SHORT CONTEXT
+                response = client.chat.completions.create(
+                    model="llama-3.1-8b-instant",
+                    messages=st.session_state.messages[-4:],  # even shorter
+                    max_tokens=80  # limit response length = faster
+                )
 
-            bot_reply = response.choices[0].message.content
+                bot_reply = response.choices[0].message.content
 
-            # ⚡ TYPE EFFECT (FASTER FEEL)
-            final_text = ""
-            for word in bot_reply.split():
-                final_text += word + " "
-                response_box.markdown(final_text + "▌")
+                # ⚡ TYPE EFFECT (FASTER FEEL)
+                final_text = ""
+                for word in bot_reply.split():
+                    final_text += word + " "
+                    response_box.markdown(final_text + "▌")
 
-            response_box.markdown(final_text)
+                response_box.markdown(final_text)
 
         # Save
         st.session_state.messages.append({
